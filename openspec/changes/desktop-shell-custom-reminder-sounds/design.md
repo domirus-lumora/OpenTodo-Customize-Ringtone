@@ -2,7 +2,7 @@
 
 ## Status
 
-Implementation in progress. The Windows host, Wails service bindings, local queue and PCM WAV storage/playback are on the feature branch. Windows GitHub Actions has passed the web TypeScript check, desktop Go tests and Windows amd64 build (run [51582892371](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51582892371)); a documentation-only follow-up is running separately. The current feature-branch head also passed the web TypeScript check, desktop Go tests and Windows amd64 build in run [51584769990](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51584769990). This is hosted build/test evidence, not a substitute for manual Windows device testing. Installer packaging, real notification activation, sleep/resume and audio playback checks remain outstanding.
+Implementation in progress. The Windows host, Wails service bindings, local queue and PCM WAV storage/playback are on the feature branch. Windows GitHub Actions has passed the web TypeScript check, desktop Go tests and Windows amd64 build (run [51582892371](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51582892371)); a documentation-only follow-up is running separately. Implementation commit `3399891a060b5ccd511bb69feba6a09164ecad1c` also passed the web TypeScript check, desktop Go tests and Windows amd64 build in run [51584769990](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51584769990). This is hosted build/test evidence, not a substitute for manual Windows device testing. Installer packaging, real notification activation, sleep/resume and audio playback checks remain outstanding.
 
 ## Architecture
 
