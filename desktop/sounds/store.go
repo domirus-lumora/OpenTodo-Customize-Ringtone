@@ -126,6 +126,9 @@ func ValidateWAV(b []byte) error {
 	if bytesPerSecond == 0 || uint64(byteRate) != bytesPerSecond || uint64(blockAlign) != bytesPerSample {
 		return errors.New("WAV format header has inconsistent sample rates or alignment")
 	}
+	if uint64(dataBytes)%uint64(blockAlign) != 0 {
+		return errors.New("WAV audio data does not contain complete PCM sample frames")
+	}
 	if uint64(dataBytes) > bytesPerSecond*MaxDurationSeconds {
 		return fmt.Errorf("WAV duration must not exceed %d seconds", MaxDurationSeconds)
 	}
