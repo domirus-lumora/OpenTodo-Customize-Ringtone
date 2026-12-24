@@ -13,7 +13,9 @@ server's go.mod, Docker image, and existing CLI release.
   **Quit OpenTodo** stops the app and its background jobs.
 - Connects the web app's optional reminder bridge to Wails service bindings.
 - Persists a bounded replacement schedule (500 entries, eight-day validation
-  horizon) and checks it in the background while the window is hidden.
+  horizon). After restart, delivery waits for the web app's first complete
+  schedule so stale persisted reminders cannot fire before reconciliation;
+  after that, checks continue while the window is hidden.
 - Sends native Windows toast notifications. Toast audio is deliberately silent;
   the desktop process plays the selected WAV separately to avoid double sound.
 - Clicking a toast opens the matching task through OpenTodo's existing `?task=` route.
@@ -24,6 +26,10 @@ server's go.mod, Docker image, and existing CLI release.
   Windows system cue independently.
 - Rejects host and demo modes rather than silently starting an unsupported
   desktop configuration.
+
+On startup the runner does not deliver the restored queue until the web app has
+published its current complete schedule. This avoids firing reminders for tasks
+that were completed or deleted while OpenTodo was closed.
 
 The scheduler uses an at-most-once claim persisted before playback. This avoids
 replaying a reminder after a restart, but a process crash between claiming and showing the toast can lose that one
