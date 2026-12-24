@@ -9,6 +9,7 @@ import (
 	"github.com/OpenTodoApp/opentodo/desktop/reminders"
 	"github.com/OpenTodoApp/opentodo/desktop/sounds"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 )
 
 // DesktopService is the narrow native bridge used by the existing web app.
@@ -16,12 +17,13 @@ import (
 type DesktopService struct {
 	queue  *reminders.Queue
 	sounds *sounds.Store
-	player sounds.Player
-	log    *slog.Logger
+	player        sounds.Player
+	notifications *notifications.NotificationService
+	log           *slog.Logger
 }
 
-func NewDesktopService(queue *reminders.Queue, soundStore *sounds.Store) *DesktopService {
-	return &DesktopService{queue: queue, sounds: soundStore, player: sounds.Player{}, log: slog.Default()}
+func NewDesktopService(queue *reminders.Queue, soundStore *sounds.Store, notifier *notifications.NotificationService) *DesktopService {
+	return &DesktopService{queue: queue, sounds: soundStore, player: sounds.Player{}, notifications: notifier, log: slog.Default()}
 }
 
 // ScheduleReminders implements bridge v1 scheduleReminders. It replaces the
@@ -79,6 +81,27 @@ func (s *DesktopService) playOrdinary() error {
 // Deliver is called by the persistent scheduler. Urgent reminders bypass the
 // ordinary mute/custom policy and always use the Windows system alarm cue.
 func (s *DesktopService) Deliver(r reminders.Reminder) {
+	title := r.Title
+	if title == "" { title = "OpenTodo reminder" }
+	body := r.Due
+	if body == "" { body = "A task reminder is due." }
+
+	priority := notifications.InterruptionLevelActive
+	if r.Urgent { priority = notifications.InterruptionLevelTimeSensitive }
+	if s.notifications != nil {
+		err := s.notifications.SendNotification(notifications.NotificationOptions{
+			ID: "opentodo-reminder-" + r.ID,
+			Title: title,
+			Body: body,
+			ThreadID: "opentodo-reminders",
+			InterruptionLevel: priority,
+			// The shell plays the selected local WAV itself. Keeping the toast
+			// silent avoids a second OS sound; silent reminders still show.
+			Sound: &notifications.NotificationSound{Silent: true},
+		})
+		if err != nil { s.log.Warn("desktop reminder notification could not be shown", "reminder_id", r.ID, "error", err) }
+	}
+
 	var err error
 	if r.Urgent {
 		err = s.player.PlayDefault()
@@ -87,7 +110,7 @@ func (s *DesktopService) Deliver(r reminders.Reminder) {
 	} else {
 		err = s.playOrdinary()
 	}
-	if err != nil { s.log.Warn("desktop reminder sound could not be played", "reminder_id", r.ID, "error", fmt.Sprint(err)) }
+	if err != nil { s.log.Warn("desktop reminder sound could not be played", "reminder_id", r.ID, "error", err) }
 }
 
  
