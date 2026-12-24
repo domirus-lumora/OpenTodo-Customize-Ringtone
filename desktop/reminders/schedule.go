@@ -10,9 +10,9 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"unicode/utf8"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -20,6 +20,7 @@ const (
 	Horizon      = 8 * 24 * time.Hour
 	grace        = time.Minute
 	maxID        = 100
+	maxQueueFileBytes = 1 << 20
 )
 
 type Reminder struct {
@@ -140,9 +141,18 @@ func (q *Queue) ClaimDue(now time.Time) ([]Reminder, error) {
 }
 
 func (q *Queue) load() error {
-	data, err := os.ReadFile(q.path)
+	info, err := os.Stat(q.path)
 	if errors.Is(err, os.ErrNotExist) { return nil }
+	if err != nil { return fmt.Errorf("stat reminder queue: %w", err) }
+	if !info.Mode().IsRegular() { return errors.New("reminder queue must be a regular file") }
+	if info.Size() < 0 || info.Size() > maxQueueFileBytes {
+		return fmt.Errorf("reminder queue file exceeds %d bytes", maxQueueFileBytes)
+	}
+	data, err := os.ReadFile(q.path)
 	if err != nil { return fmt.Errorf("read reminder queue: %w", err) }
+	if len(data) > maxQueueFileBytes {
+		return fmt.Errorf("reminder queue file exceeds %d bytes", maxQueueFileBytes)
+	}
 	var disk struct {
 		Version int `json:"version"`
 		Entries []Reminder `json:"entries"`
