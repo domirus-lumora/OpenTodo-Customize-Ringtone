@@ -34,3 +34,10 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force ../dist | Out-Null
           go build -trimpath -o ../dist/opentodo-desktop-windows-amd64.exe .
+      - name: Upload Windows desktop binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: opentodo-desktop-windows-amd64
+          path: dist/opentodo-desktop-windows-amd64.exe
+          if-no-files-found: error
+          retention-days: 14
