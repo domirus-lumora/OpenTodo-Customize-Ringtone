@@ -1,0 +1,33 @@
+name: Windows desktop shell
+
+on:
+  push:
+    branches:
+      - feat/desktop-shell-custom-reminder-sounds
+    paths:
+      - "desktop/**"
+      - "web/src/lib/platform.ts"
+      - "web/src/app/DefaultRemindersSettings.tsx"
+      - "Makefile"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: desktop/go.sum
+      - name: Test desktop packages
+        working-directory: desktop
+        run: go test ./...
+      - name: Build Windows desktop application
+        working-directory: desktop
+        run: |
+          New-Item -ItemType Directory -Force ../dist | Out-Null
+          go build -trimpath -o ../dist/opentodo-desktop-windows-amd64.exe .
