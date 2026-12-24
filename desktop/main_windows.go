@@ -9,11 +9,14 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 
 	"github.com/OpenTodoApp/opentodo/internal/config"
 	"github.com/OpenTodoApp/opentodo/internal/tenant"
+	"github.com/OpenTodoApp/opentodo/desktop/reminders"
+	"github.com/OpenTodoApp/opentodo/desktop/sounds"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/icons"
@@ -73,9 +76,17 @@ func run() error {
 	stopJobs := t.StartJobs(ctx, nil)
 	defer stopJobs()
 
+	queue, err := reminders.Open(filepath.Join(cfg.DataDir, "desktop-reminders.json"))
+	if err != nil { return fmt.Errorf("open desktop reminder queue: %w", err) }
+	soundStore, err := sounds.Open(cfg.DataDir)
+	if err != nil { return fmt.Errorf("open desktop reminder sounds: %w", err) }
+	desktopService := NewDesktopService(queue, soundStore)
+	go queue.Run(ctx, desktopService, slog.Default())
+
 	app = application.New(application.Options{
 		Name:        "OpenTodo",
 		Description: "OpenTodo desktop application",
+		Services: []application.Service{application.NewService(desktopService)},
 		Assets: application.AssetOptions{
 			// Existing handler serves the embedded web app and API on one
 			// origin. No second frontend copy or localhost port is required.
