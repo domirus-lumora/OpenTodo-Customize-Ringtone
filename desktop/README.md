@@ -37,18 +37,30 @@ v3.2.0, including WebView2. From the repository root on Windows:
 cd desktop
 go mod tidy
 go test ./...
-go build -trimpath -o ..\dist\opentodo-desktop-windows-amd64.exe .
+go build -trimpath -o ..\\dist\\opentodo-desktop-windows-amd64.exe .
 ```
 
 The repository also has a `desktop-windows` Make target and a Windows GitHub
-Actions workflow. The existing server-only `opentodo-windows-amd64.exe`
-artifact remains separate.
+Actions workflow. Successful workflow runs upload
+`opentodo-desktop-windows-amd64.exe` as a 14-day Actions artifact. The existing
+server-only `opentodo-windows-amd64.exe` artifact remains separate.
 
-## Not yet verified / remaining work
+## Verification status
 
-The code has been written to the feature branch, but a successful Windows
-build and real-device test have not yet been observed. Schedule withdrawal
-messages, resume/time-change rearming tests, toast activation that navigates to
-the task, installer packaging, and signed release artifacts remain outstanding.
-Do not treat the desktop binary as production-ready until the Windows workflow
-and manual tests pass.
+The Windows GitHub Actions run
+[51579622440](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51579622440)
+passed dependency resolution, all desktop Go package tests, and the Windows
+executable build. This verifies compilation and unit tests on the hosted
+Windows runner; it does not replace testing on a real Windows desktop.
+
+Still outstanding before a production release:
+
+- Verify reminder scheduling and cancellation against the web app's real
+  schedule publisher, including resume and system clock changes.
+- Verify toast delivery and WAV playback while the window is hidden and after
+  the display sleeps.
+- Add toast activation that navigates to the matching task.
+- Package an installer and produce signed release artifacts.
+
+Do not treat the binary as production-ready until these manual integration
+checks and release tasks are complete.
