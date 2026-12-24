@@ -49,13 +49,14 @@ server-only `opentodo-windows-amd64.exe` artifact remains separate.
 ## Verification status
 
 Windows GitHub Actions run
-[51580789734](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51580789734)
+[51582871432](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51582871432)
 passed dependency resolution, all desktop Go package tests, the web TypeScript
-check, and the Windows executable build. The reminder queue also has unit tests
-for wall-clock changes and overdue reminders after sleep. A later run is checking
-the toast-activation and clock-change additions; consult the branch's Actions
-tab for its current result. Hosted CI does not replace testing on a real Windows
-desktop.
+check, and the Windows executable build. The queue tests cover forward and
+backward wall-clock adjustments, persisted claims across restart, retry after a
+queue-write failure, malformed and oversized persisted queues, and a repeating
+reminder whose next firing time changes while its identity stays the same.
+These are queue-level tests, not Windows sleep/wake integration tests. Hosted CI
+does not replace testing on a real Windows desktop.
 
 Still outstanding before a production release:
 
