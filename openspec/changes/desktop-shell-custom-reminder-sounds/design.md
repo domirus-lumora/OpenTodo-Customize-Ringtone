@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposal-stage design. The implementation must be validated against the current Wails release, Windows WebView2 behavior, Windows notification APIs and the repository's existing desktop-shell decision before code is considered complete.
+Implementation in progress. The Windows host, Wails bridge, local queue and PCM WAV storage/playback have been added to the feature branch. They have not yet passed a Windows build or manual device test; the remaining verification and delivery work below is still required.
 
 ## Architecture
 
@@ -24,7 +24,7 @@ Use the repository's generated bridge contract as the source of truth. Extend `m
 - The shell restores valid future reminders on startup and re-arms timers after system time changes or resume from sleep.
 - Withdrawals and full schedule replacement cancel matching pending reminders.
 - The scheduler must bound the in-memory horizon and count, reject malformed input, and define behavior for missed reminders after a long shutdown.
-- A local delivery identifier must make repeated timer callbacks idempotent. The shell must not deliver both a shell reminder and a browser-push reminder for the same event.
+- A local delivery identifier makes repeated timer callbacks idempotent. The queue persists a claim before playback (at-most-once): this prevents replay after restart, with a small crash window where a claimed sound could be lost. Browser-push reconciliation is not implemented yet; the shell does not currently claim to suppress push notifications.
 
 The current web publisher sends a rolling, bounded schedule, not an infinite recurrence definition. The shell therefore needs refreshes while OpenTodo is running; it must not claim to know future reminders that have never been published.
 
@@ -37,7 +37,7 @@ Represent the choice as a small enum plus an optional managed-file identifier:
 - muted for ordinary reminders;
 - selected local sound.
 
-Copy imported files into an application-managed sounds directory, validate supported formats and size limits, and store a stable identifier rather than relying on the original path. Preview must use the same playback path as reminder delivery. Urgent reminders retain the existing urgent policy and must not inherit ordinary mute unless the product's existing semantics explicitly say otherwise.
+The first implementation accepts PCM WAV only (mono/stereo, 8/16-bit, 8–192 kHz, at most 30 seconds and 10 MiB), copies it into an application-managed sounds directory, and stores a SHA-256 identifier rather than relying on the original path. Preview and delivery use the same Windows PlaySound path. System default and custom WAV are desktop-local preferences; the existing account-level mute remains authoritative for ordinary reminders. Urgent reminders bypass the ordinary mute flag and use the Windows system sound cue. The web publisher's `silent` flag is honored for ordinary reminders.
 
 Windows notification sound behavior differs between packaged and unpackaged desktop applications. Before implementation, verify whether the chosen shell packaging supports custom notification audio URI. If not, keep the system notification silent and play the selected local audio from the desktop process, clearly separating notification display from audio playback. Do not claim that Windows toast itself uses the custom sound unless verified on a packaged release build.
 
@@ -62,8 +62,8 @@ The current Makefile builds the server as a cross-platform Go binary and release
 
 ## Verification
 
-- Unit tests for schedule parsing, bounded horizon, replacement, withdrawals, missed reminders, persistence and idempotent delivery.
-- Unit tests for sound preference defaults, ordinary mute and urgent behavior.
+- Unit tests have been added for schedule filtering, bounded count, replacement, persistence and duplicate suppression. Withdrawal, missed-reminder and browser-push reconciliation tests remain outstanding; the tests have not yet been run on Windows.
+- Unit tests have been added for PCM WAV validation, import and preference persistence. Windows playback, ordinary mute and urgent behavior still need Windows integration coverage.
 - Windows integration tests for tray close-versus-quit, restart recovery, file import/preview and notification/audio delivery.
 - Manual tests with the window closed, app restarted, device asleep/resumed, system sound muted and audio device changed.
 - Existing checks: `make bridge-contract`, `go test ./...`, web tests/build, and `make check`.
