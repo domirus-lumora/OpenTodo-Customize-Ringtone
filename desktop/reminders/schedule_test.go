@@ -39,6 +39,24 @@ func TestReplaceInvalidJSONDoesNotErasePreviousSchedule(t *testing.T) {
 	if got := q.Snapshot(); len(got) != 1 || got[0].ID != "keep" { t.Fatalf("previous schedule lost: %#v", got) }
 }
 
+func TestOpenRejectsDuplicatePersistedReminderIDs(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "queue.json")
+	disk := struct {
+		Version int `json:"version"`
+		Entries []Reminder `json:"entries"`
+		Claimed map[string]int64 `json:"claimed"`
+	}{Version: 1, Entries: []Reminder{
+		{ID: "duplicate", TaskID: "task-a", FireAt: time.Now().Add(time.Hour).UnixMilli()},
+		{ID: "duplicate", TaskID: "task-b", FireAt: time.Now().Add(2*time.Hour).UnixMilli()},
+	}}
+	raw, err := json.Marshal(disk)
+	if err != nil { t.Fatal(err) }
+	if err := os.WriteFile(path, raw, 0o600); err != nil { t.Fatal(err) }
+	if _, err := Open(path); err == nil {
+		t.Fatal("expected duplicate persisted reminder IDs to be rejected")
+	}
+}
+
 func TestOpenRejectsOversizedPersistedQueue(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "queue.json")
 	if err := os.WriteFile(path, make([]byte, maxQueueFileBytes+1), 0o600); err != nil {
