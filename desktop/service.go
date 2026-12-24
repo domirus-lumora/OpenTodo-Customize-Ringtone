@@ -92,6 +92,7 @@ func (s *DesktopService) Deliver(r reminders.Reminder) {
 			ID: "opentodo-reminder-" + r.ID,
 			Title: title,
 			Body: body,
+			Data: map[string]interface{}{"taskId": r.TaskID},
 			ThreadID: "opentodo-reminders",
 			InterruptionLevel: priority,
 			// The shell plays the selected local WAV itself. Keeping the toast
