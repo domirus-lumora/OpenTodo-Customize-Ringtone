@@ -183,6 +183,9 @@ func (q *Queue) load() error {
 		if len(r.ID) == 0 || len(r.ID) > maxID || len(r.TaskID) == 0 || len(r.TaskID) > maxID {
 			return errors.New("saved reminder queue contains an invalid reminder identity")
 		}
+		if r.FireAt < 0 {
+			return fmt.Errorf("saved reminder queue contains a negative fire time for reminder %q", r.ID)
+		}
 		if seen[r.ID] {
 			return fmt.Errorf("saved reminder queue contains duplicate reminder ID %q", r.ID)
 		}
