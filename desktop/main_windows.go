@@ -20,6 +20,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/icons"
+	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 )
 
 const appVersion = "0.1.0"
@@ -80,7 +81,8 @@ func run() error {
 	if err != nil { return fmt.Errorf("open desktop reminder queue: %w", err) }
 	soundStore, err := sounds.Open(cfg.DataDir)
 	if err != nil { return fmt.Errorf("open desktop reminder sounds: %w", err) }
-	desktopService := NewDesktopService(queue, soundStore)
+	notifier := notifications.New()
+	desktopService := NewDesktopService(queue, soundStore, notifier)
 	queueDone := make(chan struct{})
 	go func() {
 		defer close(queueDone)
@@ -90,7 +92,10 @@ func run() error {
 	app = application.New(application.Options{
 		Name:        "OpenTodo",
 		Description: "OpenTodo desktop application",
-		Services: []application.Service{application.NewService(desktopService)},
+		Services: []application.Service{
+			application.NewService(desktopService),
+			application.NewService(notifier),
+		},
 		Assets: application.AssetOptions{
 			// Existing handler serves the embedded web app and API on one
 			// origin. No second frontend copy or localhost port is required.
