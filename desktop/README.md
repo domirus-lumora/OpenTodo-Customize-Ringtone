@@ -16,6 +16,7 @@ server's go.mod, Docker image, and existing CLI release.
   horizon) and checks it in the background while the window is hidden.
 - Sends native Windows toast notifications. Toast audio is deliberately silent;
   the desktop process plays the selected WAV separately to avoid double sound.
+- Clicking a toast opens the matching task through OpenTodo's existing `?task=` route.
 - Stores imported sound files locally and supports PCM WAV only: mono/stereo,
   8/16-bit, 8–192 kHz, up to 30 seconds and 10 MiB.
 - Offers system-default/custom WAV selection and preview in the reminder sound
@@ -47,19 +48,20 @@ server-only `opentodo-windows-amd64.exe` artifact remains separate.
 
 ## Verification status
 
-The Windows GitHub Actions run
-[51579622440](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51579622440)
-passed dependency resolution, all desktop Go package tests, and the Windows
-executable build. This verifies compilation and unit tests on the hosted
-Windows runner; it does not replace testing on a real Windows desktop.
+Windows GitHub Actions run
+[51580789734](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51580789734)
+passed dependency resolution, all desktop Go package tests, the web TypeScript
+check, and the Windows executable build. The reminder queue also has unit tests
+for wall-clock changes and overdue reminders after sleep. A later run is checking
+the toast-activation and clock-change additions; consult the branch's Actions
+tab for its current result. Hosted CI does not replace testing on a real Windows
+desktop.
 
 Still outstanding before a production release:
 
-- Verify reminder scheduling and cancellation against the web app's real
-  schedule publisher, including resume and system clock changes.
+- Manually verify toast activation and task navigation on Windows 10/11.
 - Verify toast delivery and WAV playback while the window is hidden and after
-  the display sleeps.
-- Add toast activation that navigates to the matching task.
+the display sleeps.
 - Package an installer and produce signed release artifacts.
 
 Do not treat the binary as production-ready until these manual integration
