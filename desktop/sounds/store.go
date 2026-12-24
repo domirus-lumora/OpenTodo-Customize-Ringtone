@@ -81,24 +81,32 @@ func ValidateWAV(b []byte) error {
 	if len(b) < 44 || string(b[0:4]) != "RIFF" || string(b[8:12]) != "WAVE" {
 		return errors.New("unsupported sound: choose a PCM WAV file")
 	}
+	riffEnd := uint64(le32(b[4:8])) + 8
+	if riffEnd < 44 || riffEnd > uint64(len(b)) {
+		return errors.New("invalid WAV container length")
+	}
 	var format uint16
 	var channels uint16
 	var sampleRate uint32
+	var byteRate uint32
+	var blockAlign uint16
 	var bits uint16
 	var dataBytes uint32
 	foundFmt, foundData := false, false
-	for off := 12; off+8 <= len(b); {
+	for off := uint64(12); off+8 <= riffEnd; {
 		tag := string(b[off:off+4])
 		n := uint64(le32(b[off+4:off+8]))
-		start := uint64(off+8)
+		start := off+8
 		end := start+n
-		if end > uint64(len(b)) { return errors.New("invalid WAV chunk length") }
+		if end > riffEnd { return errors.New("invalid WAV chunk length") }
 		switch tag {
 		case "fmt ":
 			if n < 16 { return errors.New("invalid WAV format chunk") }
 			format = le16(b[int(start):int(start+2)])
 			channels = le16(b[int(start+2):int(start+4)])
 			sampleRate = le32(b[int(start+4):int(start+8)])
+			byteRate = le32(b[int(start+8):int(start+12)])
+			blockAlign = le16(b[int(start+12):int(start+14)])
 			bits = le16(b[int(start+14):int(start+16)])
 			foundFmt = true
 		case "data":
@@ -106,15 +114,19 @@ func ValidateWAV(b []byte) error {
 			foundData = true
 		}
 		next := end + (n & 1)
-		if next > uint64(len(b)) { break }
-		off = int(next)
+		if next > riffEnd { return errors.New("invalid WAV chunk padding") }
+		off = next
 	}
 	if !foundFmt || !foundData || dataBytes == 0 { return errors.New("WAV file is missing its format or audio data") }
 	if format != 1 || (channels != 1 && channels != 2) || sampleRate < 8000 || sampleRate > 192000 || (bits != 8 && bits != 16) {
 		return errors.New("WAV must be uncompressed PCM, mono or stereo, 8/16-bit, 8–192 kHz")
 	}
-	bytesPerSecond := uint64(sampleRate) * uint64(channels) * uint64(bits/8)
-	if bytesPerSecond == 0 || uint64(dataBytes) > bytesPerSecond*MaxDurationSeconds {
+	bytesPerSample := uint64(channels) * uint64(bits/8)
+	bytesPerSecond := uint64(sampleRate) * bytesPerSample
+	if bytesPerSecond == 0 || uint64(byteRate) != bytesPerSecond || uint64(blockAlign) != bytesPerSample {
+		return errors.New("WAV format header has inconsistent sample rates or alignment")
+	}
+	if uint64(dataBytes) > bytesPerSecond*MaxDurationSeconds {
 		return fmt.Errorf("WAV duration must not exceed %d seconds", MaxDurationSeconds)
 	}
 	return nil
