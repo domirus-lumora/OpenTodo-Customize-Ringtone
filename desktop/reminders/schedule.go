@@ -164,10 +164,33 @@ func (q *Queue) load() error {
 	}
 	if err := json.Unmarshal(data, &disk); err != nil { return fmt.Errorf("decode saved reminder queue: %w", err) }
 	if disk.Version != 1 { return fmt.Errorf("unsupported reminder queue version %d", disk.Version) }
-	q.entries = disk.Entries
-	if q.entries == nil { q.entries = []Reminder{} }
+	if len(disk.Entries) > MaxReminders {
+		return fmt.Errorf("saved reminder queue contains more than %d entries", MaxReminders)
+	}
+	seen := make(map[string]bool, len(disk.Entries))
+	q.entries = make([]Reminder, 0, len(disk.Entries))
+	for _, r := range disk.Entries {
+		if len(r.ID) == 0 || len(r.ID) > maxID || len(r.TaskID) == 0 || len(r.TaskID) > maxID {
+			return errors.New("saved reminder queue contains an invalid reminder identity")
+		}
+		if seen[r.ID] {
+			return fmt.Errorf("saved reminder queue contains duplicate reminder ID %q", r.ID)
+		}
+		seen[r.ID] = true
+		r.Title = truncateUTF8(r.Title, 200)
+		r.Due = truncateUTF8(r.Due, 100)
+		if r.Urgent { r.Silent = false }
+		q.entries = append(q.entries, r)
+	}
+	sort.SliceStable(q.entries, func(i, j int) bool { return q.entries[i].FireAt < q.entries[j].FireAt })
 	q.claimed = disk.Claimed
 	if q.claimed == nil { q.claimed = make(map[string]int64) }
+	for id := range q.claimed {
+		if len(id) == 0 || len(id) > maxID {
+			delete(q.claimed, id)
+		}
+	}
+	q.pruneClaimsLocked(time.Now().UnixMilli())
 	return nil
 }
 
