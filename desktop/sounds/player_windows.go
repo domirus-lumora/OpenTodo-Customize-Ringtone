@@ -3,7 +3,9 @@
 package sounds
 
 import (
+	"errors"
 	"fmt"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -25,7 +27,7 @@ func (Player) Play(path string) error {
 	p, err := windows.UTF16PtrFromString(path)
 	if err != nil { return err }
 	r, _, callErr := playSoundW.Call(uintptr(unsafe.Pointer(p)), 0, sndFilename|sndAsync|sndNodefault)
-	if r == 0 { return fmt.Errorf("Windows could not play reminder WAV: %w", callErr) }
+	if r == 0 { if callErr != nil && callErr != windows.ERROR_SUCCESS { return fmt.Errorf("Windows could not play reminder WAV: %w", callErr) }; return errors.New("Windows could not play reminder WAV") }
 	return nil
 }
 
