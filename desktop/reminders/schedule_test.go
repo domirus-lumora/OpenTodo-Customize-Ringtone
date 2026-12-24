@@ -70,6 +70,24 @@ func TestScheduleBoundedAt500(t *testing.T) {
 	if got := len(q.Snapshot()); got != MaxReminders { t.Fatalf("got %d, want %d", got, MaxReminders) }
 }
 
+func TestClaimDueTracksWallClockChanges(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "queue.json")
+	q, err := Open(path)
+	if err != nil { t.Fatal(err) }
+	fireAt := time.Date(2026, 12, 24, 13, 0, 0, 0, time.UTC)
+	raw, _ := json.Marshal([]Reminder{{ID:"clock", TaskID:"task", FireAt:fireAt.UnixMilli()}})
+	if err := q.Replace(raw); err != nil { t.Fatal(err) }
+
+	// A backward clock adjustment must not fire an alarm before its wall-clock due time.
+	if due, err := q.ClaimDue(fireAt.Add(-time.Hour)); err != nil || len(due) != 0 {
+		t.Fatalf("reminder fired before wall-clock due time: %#v, %v", due, err)
+	}
+	// A forward adjustment (or waking after sleep) must deliver it on the next scheduler tick.
+	if due, err := q.ClaimDue(fireAt.Add(time.Hour)); err != nil || len(due) != 1 || due[0].ID != "clock" {
+		t.Fatalf("overdue reminder was not claimed after wall-clock advanced: %#v, %v", due, err)
+	}
+}
+
 func TestAlreadyClaimedReminderIsRemovedWhenRepublished(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "queue.json")
 	q, err := Open(path)
