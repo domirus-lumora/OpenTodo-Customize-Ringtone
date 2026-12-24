@@ -16,6 +16,7 @@ import (
 	"github.com/OpenTodoApp/opentodo/internal/tenant"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/wailsapp/wails/v3/pkg/icons"
 )
 
 const appVersion = "0.1.0"
@@ -99,6 +100,7 @@ func run() error {
 	})
 
 	tray := app.SystemTray.New()
+	tray.SetIcon(icons.SystrayLight)
 	tray.SetTooltip("OpenTodo is running")
 	tray.OnClick(func() {
 		window.Show()
