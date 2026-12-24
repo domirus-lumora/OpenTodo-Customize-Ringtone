@@ -33,6 +33,28 @@ func TestValidateWAV(t *testing.T) {
 	if err := ValidateWAV([]byte("not audio")); err == nil { t.Fatal("expected invalid WAV rejection") }
 }
 
+func TestValidateWAVRejectsInconsistentContainerAndPCMHeaders(t *testing.T) {
+	valid := pcmWAV(1)
+
+	badLength := append([]byte(nil), valid...)
+	binary.LittleEndian.PutUint32(badLength[4:8], uint32(len(badLength)))
+	if err := ValidateWAV(badLength); err == nil {
+		t.Fatal("expected oversized RIFF length to be rejected")
+	}
+
+	badAlignment := append([]byte(nil), valid...)
+	binary.LittleEndian.PutUint16(badAlignment[32:34], 1)
+	if err := ValidateWAV(badAlignment); err == nil {
+		t.Fatal("expected inconsistent PCM block alignment to be rejected")
+	}
+
+	badRate := append([]byte(nil), valid...)
+	binary.LittleEndian.PutUint32(badRate[28:32], 1)
+	if err := ValidateWAV(badRate); err == nil {
+		t.Fatal("expected inconsistent PCM byte rate to be rejected")
+	}
+}
+
 func TestImportAndPersistPreference(t *testing.T) {
 	root := t.TempDir()
 	store, err := Open(root)
