@@ -55,6 +55,15 @@ func TestValidateWAVRejectsInconsistentContainerAndPCMHeaders(t *testing.T) {
 	}
 }
 
+func TestValidateWAVRejectsIncompletePCMFrames(t *testing.T) {
+	b := pcmWAV(1)
+	binary.LittleEndian.PutUint32(b[4:8], uint32(len(b)-9))
+	binary.LittleEndian.PutUint32(b[40:44], uint32(len(b)-45))
+	if err := ValidateWAV(b); err == nil {
+		t.Fatal("expected partial PCM sample frame to be rejected")
+	}
+}
+
 func TestImportAndPersistPreference(t *testing.T) {
 	root := t.TempDir()
 	store, err := Open(root)
