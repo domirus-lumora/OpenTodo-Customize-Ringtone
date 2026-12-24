@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode/utf8"
 	"sync"
 	"time"
 )
@@ -75,8 +76,8 @@ func (q *Queue) Replace(raw []byte) error {
 			continue
 		}
 		seen[r.ID] = true
-		if len(r.Title) > 200 { r.Title = r.Title[:200] }
-		if len(r.Due) > 100 { r.Due = r.Due[:100] }
+		r.Title = truncateUTF8(r.Title, 200)
+		r.Due = truncateUTF8(r.Due, 100)
 		// Urgent reminders always ring; account-level ordinary reminder mute
 		// must never suppress an explicitly urgent alarm.
 		if r.Urgent { r.Silent = false }
@@ -87,6 +88,7 @@ func (q *Queue) Replace(raw []byte) error {
 
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	q.pruneClaimsLocked(now)
 	old := q.entries
 	q.entries = valid
 	if err := q.persistLocked(); err != nil {
@@ -169,4 +171,27 @@ func (q *Queue) persistLocked() error {
 	if err := tmp.Close(); err != nil { return fmt.Errorf("close reminder queue: %w", err) }
 	if err := os.Rename(tmpName, q.path); err != nil { return fmt.Errorf("replace reminder queue: %w", err) }
 	return nil
+}
+
+
+// truncateUTF8 limits a string by bytes without cutting a multi-byte rune.
+func truncateUTF8(s string, max int) string {
+	if len(s) <= max { return s }
+	s = s[:max]
+	for !utf8.ValidString(s) { s = s[:len(s)-1] }
+	return s
+}
+
+// Keep only recent delivery keys; this bounds the persisted deduplication map.
+func (q *Queue) pruneClaimsLocked(now int64) {
+	cutoff := now - int64(24*time.Hour/time.Millisecond)
+	for id, at := range q.claimed {
+		if at < cutoff { delete(q.claimed, id) }
+	}
+	if len(q.claimed) <= 1000 { return }
+	type claim struct { id string; at int64 }
+	all := make([]claim, 0, len(q.claimed))
+	for id, at := range q.claimed { all = append(all, claim{id, at}) }
+	sort.Slice(all, func(i, j int) bool { return all[i].at > all[j].at })
+	for _, old := range all[1000:] { delete(q.claimed, old.id) }
 }
