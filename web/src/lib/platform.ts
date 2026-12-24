@@ -32,16 +32,16 @@ function wailsRuntime(): WailsRuntime | undefined {
 
 /** Calls a Wails v3 service by its generated service/method name. */
 export async function desktopCall<T = unknown>(method: string, ...args: unknown[]): Promise<T> {
-  const call = wailsRuntime()?.Call?.ByName
-  if (!call) throw new Error('Native desktop bridge is unavailable.')
-  return await call('main.DesktopService.' + method, ...args) as T
+  const runtime = wailsRuntime()
+  if (!runtime?.Call?.ByName) throw new Error('Native desktop bridge is unavailable.')
+  return await runtime.Call.ByName('main.DesktopService.' + method, ...args) as T
 }
 
 function desktopShell(): OpenTodoShell | undefined {
   if (typeof window === 'undefined') return undefined
   const runtime = wailsRuntime()
   if (!runtime?.Call?.ByName) return undefined
-  const call = runtime.Call.ByName
+  const call = (method: string, ...args: unknown[]) => runtime.Call!.ByName!(method, ...args)
   return {
     bridge: 1,
     platform: 'desktop',
