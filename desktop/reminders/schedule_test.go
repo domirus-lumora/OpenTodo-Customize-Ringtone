@@ -67,6 +67,22 @@ func TestOpenRejectsOversizedPersistedQueue(t *testing.T) {
 	}
 }
 
+func TestClaimDueRestoresStateWhenPersistenceFails(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "queue.json")
+	q, err := Open(path)
+	if err != nil { t.Fatal(err) }
+	now := time.Now()
+	q.now = func() time.Time { return now }
+	raw, _ := json.Marshal([]Reminder{{ID: "retry", TaskID: "task", FireAt: now.Add(-time.Second).UnixMilli()}})
+	if err := q.Replace(raw); err != nil { t.Fatal(err) }
+	if err := os.Remove(path); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(path, 0o700); err != nil { t.Fatal(err) }
+	if due, err := q.ClaimDue(now); err == nil || len(due) != 0 { t.Fatalf("expected persistence failure, got %#v, %v", due, err) }
+	if got := q.Snapshot(); len(got) != 1 || got[0].ID != "retry" { t.Fatalf("failed claim removed reminder: %#v", got) }
+	if err := os.Remove(path); err != nil { t.Fatal(err) }
+	if due, err := q.ClaimDue(now); err != nil || len(due) != 1 || due[0].ID != "retry" { t.Fatalf("claim was not retryable after persistence recovered: %#v, %v", due, err) }
+}
+
 func TestClaimDuePersistsAcrossRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "queue.json")
 	q, err := Open(path)
