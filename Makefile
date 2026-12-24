@@ -502,3 +502,9 @@ docker:
 
 clean:
 	rm -rf bin web/dist internal/web/dist/* && touch internal/web/dist/.gitkeep
+
+
+## Build the Windows desktop shell (separate Go module; does not affect server builds).
+.PHONY: desktop-windows
+desktop-windows:
+	cd desktop && go mod tidy && go build -trimpath -o ../dist/opentodo-desktop-windows-amd64.exe .
