@@ -1,0 +1,130 @@
+//go:build windows
+
+// OpenTodo Desktop is a Windows-first native host for the existing OpenTodo
+// server and web application. It lives in a nested Go module so Wails and its
+// platform dependencies do not enter the server/container build.
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+
+	"github.com/OpenTodoApp/opentodo/internal/config"
+	"github.com/OpenTodoApp/opentodo/internal/tenant"
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/wailsapp/wails/v3/pkg/icons"
+)
+
+const appVersion = "0.1.0"
+
+func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
+	// A desktop install must not write its database into the process working
+	// directory, which may be read-only or vary between shortcuts.
+	if os.Getenv("OPENTODO_DATA_DIR") == "" {
+		base, err := os.UserConfigDir()
+		if err != nil {
+			return fmt.Errorf("find the Windows user config directory: %w", err)
+		}
+		if err := os.Setenv("OPENTODO_DATA_DIR", filepath.Join(base, "OpenTodo", "data")); err != nil {
+			return fmt.Errorf("configure the OpenTodo data directory: %w", err)
+		}
+	}
+
+	cfg, err := config.Load()
+	if err != nil {
+		return fmt.Errorf("load OpenTodo configuration: %w", err)
+	}
+	if cfg.Host != nil {
+		return fmt.Errorf("desktop mode cannot be started with OPENTODO_HOST_URL; unset host mode first")
+	}
+	if cfg.Demo {
+		return fmt.Errorf("desktop mode cannot be started with OPENTODO_DEMO=true")
+	}
+	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
+		return fmt.Errorf("create OpenTodo data directory: %w", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	var app *application.App
+	// A restore closes the current tenant. Exit so the user can reopen the
+	// desktop app against the restored database.
+	t, err := tenant.Open(ctx, cfg, tenant.Options{
+		Version: appVersion,
+		Restart: func() bool {
+			if app != nil {
+				app.Quit()
+			}
+			return false
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("open OpenTodo data: %w", err)
+	}
+	defer t.Close()
+
+	stopJobs := t.StartJobs(ctx, nil)
+	defer stopJobs()
+
+	app = application.New(application.Options{
+		Name:        "OpenTodo",
+		Description: "OpenTodo desktop application",
+		Assets: application.AssetOptions{
+			// The existing handler serves the web app and API on one WebView
+			// origin. There is no second frontend copy.
+			Handler: t.Handler,
+		},
+	})
+
+	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:      "main",
+		Title:     "OpenTodo",
+		Width:     1180,
+		Height:    780,
+		MinWidth:  760,
+		MinHeight: 520,
+	})
+	window.Center()
+
+	// Closing the window hides it; it does not stop the server or jobs.
+	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
+		event.Cancel()
+		window.Hide()
+	})
+
+	tray := app.SystemTray.New()
+	tray.SetIcon(icons.SystrayLight)
+	tray.SetLabel("OpenTodo")
+	tray.OnClick(func() {
+		window.Show()
+		window.Focus()
+	})
+
+	menu := app.NewMenu()
+	menu.Add("Show OpenTodo").OnClick(func(_ *application.Context) {
+		window.Show()
+		window.Focus()
+	})
+	menu.AddSeparator()
+	menu.Add("Quit OpenTodo").OnClick(func(_ *application.Context) {
+		app.Quit()
+	})
+	tray.SetMenu(menu)
+
+	window.Show()
+	if err := app.Run(); err != nil {
+		return fmt.Errorf("run OpenTodo desktop shell: %w", err)
+	}
+	return nil
+}
