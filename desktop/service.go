@@ -89,3 +89,9 @@ func (s *DesktopService) Deliver(r reminders.Reminder) {
 	}
 	if err != nil { s.log.Warn("desktop reminder sound could not be played", "reminder_id", r.ID, "error", fmt.Sprint(err)) }
 }
+
+ 
+// Stop ends asynchronous audio playback when the desktop process quits.
+func (s *DesktopService) Stop() {
+	s.player.Stop()
+}
