@@ -9,7 +9,7 @@ Proposal-stage design. The implementation must be validated against the current 
 Follow the archived native-shells decision: a Go desktop process embeds and starts the existing OpenTodo server, then presents the server origin in the system WebView. Do not introduce Electron, a second web frontend, or a separate companion daemon.
 
 The desktop process owns:
-1. the embedded Go server lifecycle;
+1. the embedded Go server lifecycle (it is not a wrapper around an arbitrary remote server URL);
 2. the desktop window and tray lifecycle;
 3. the versioned `window.opentodoShell` bridge, exposed only to the configured server origin;
 4. local reminder scheduling and notification delivery;
@@ -52,13 +52,13 @@ Windows notification sound behavior differs between packaged and unpackaged desk
 
 ## Data model and migrations
 
-No server database, task entity, sync operation or op-log changes. Desktop preferences and pending reminders are local shell state, versioned independently and written atomically. Define a migration path before changing the local format.
+No server database, task entity, sync operation or op-log changes. Desktop preferences, imported sound files and pending reminders are local shell state, versioned independently and written atomically. They do not participate in cross-device sync; the web app remains the source of the schedule and republishes it when available. Define a migration path before changing the local format.
 
 ## Dependencies and packaging
 
-The archived design records Wails as the preferred direction if its v3 is stable when desktop-shell work begins; otherwise it proposes the small webview binding plus a tray library. Re-check current versions and build support before choosing. Keep Windows-specific APIs behind platform files and avoid adding dependencies to the server/container build.
+The archived design says to choose Wails if v3 is stable when desktop-shell work begins. That condition is now met: Wails v3.0.0 reached stable desktop support in October 2026, and v3.2.0 was released on 23 December 2026. Pin an exact stable version (initial candidate v3.2.0), then verify the Windows amd64 build, tray behavior, WebView2 integration, notification support and licence before implementation. Do not use a nightly build. Wails v3 is MIT-licensed; the shell remains part of OpenTodo under AGPL-3.0. The Wails binary-size impact must be measured against the archived 10–15 MB estimate with a minimal build before accepting the dependency.
 
-The current Makefile builds the server as a cross-platform Go binary and release CI already cross-compiles Windows CLI/server targets. A desktop shell needs its own Windows packaging/release job and must not silently change the existing `opentodo-windows-amd64.exe` server artifact.
+The current Makefile builds the server as a cross-platform Go binary and release CI already cross-compiles Windows CLI/server targets. A desktop shell needs its own Windows packaging/release job and must not silently change the existing `opentodo-windows-amd64.exe` server artifact. Keep Wails and any Windows-only dependencies out of the server/container build.
 
 ## Verification
 
