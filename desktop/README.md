@@ -14,6 +14,8 @@ server's go.mod, Docker image, and existing CLI release.
 - Connects the web app's optional reminder bridge to Wails service bindings.
 - Persists a bounded replacement schedule (500 entries, eight-day validation
   horizon) and checks it in the background while the window is hidden.
+- Sends native Windows toast notifications. Toast audio is deliberately silent;
+  the desktop process plays the selected WAV separately to avoid double sound.
 - Stores imported sound files locally and supports PCM WAV only: mono/stereo,
   8/16-bit, 8–192 kHz, up to 30 seconds and 10 MiB.
 - Offers system-default/custom WAV selection and preview in the reminder sound
