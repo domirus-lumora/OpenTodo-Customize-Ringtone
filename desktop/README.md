@@ -57,7 +57,7 @@ server-only `opentodo-windows-amd64.exe` artifact remains separate.
 Windows GitHub Actions run
 [51584769990](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51584769990)
 passed dependency resolution, all desktop Go package tests, the web TypeScript
-check, and the Windows executable build on the current feature-branch head.
+check, and the Windows executable build on implementation commit `3399891a060b5ccd511bb69feba6a09164ecad1c`.
 The queue tests cover forward and backward wall-clock adjustments, persisted
 claims across restart, retry after a queue-write failure, malformed and
 oversized persisted queues, and the startup gate that waits for the first
