@@ -23,6 +23,43 @@ export interface KeyValue {
   remove(key: string): void
 }
 
+type WailsRuntime = { Call?: { ByName?: (method: string, ...args: unknown[]) => Promise<unknown> } }
+
+function wailsRuntime(): WailsRuntime | undefined {
+  if (typeof window === 'undefined') return undefined
+  return (window as Window & { wails?: WailsRuntime }).wails
+}
+
+/** Calls a Wails v3 service by its generated service/method name. */
+export async function desktopCall<T = unknown>(method: string, ...args: unknown[]): Promise<T> {
+  const call = wailsRuntime()?.Call?.ByName
+  if (!call) throw new Error('Native desktop bridge is unavailable.')
+  return await call('main.DesktopService.' + method, ...args) as T
+}
+
+function desktopShell(): OpenTodoShell | undefined {
+  if (typeof window === 'undefined') return undefined
+  const runtime = wailsRuntime()
+  if (!runtime?.Call?.ByName) return undefined
+  const call = runtime.Call.ByName
+  return {
+    bridge: 1,
+    platform: 'desktop',
+    app: '0.1.0',
+    capabilities: ['reminders'],
+    scheduleReminders: async (json) => {
+      try {
+        const result = await call('main.DesktopService.ScheduleReminders', json)
+        return result === 'granted' ? 'granted' : 'denied'
+      } catch { return 'denied' }
+    },
+    testNotification: async () => {
+      try { await call('main.DesktopService.TestReminderSound'); return true }
+      catch { return false }
+    },
+  }
+}
+
 export interface Platform {
   /** Whether the app is in front, and its changes (the page's visibility on the web). */
   visibility: { visible(): boolean; onChange(fn: (visible: boolean) => void): () => void }
@@ -164,7 +201,7 @@ const web: Platform = {
       return false
     }
   },
-  shell: () => typeof window === 'undefined' ? undefined : window.opentodoShell,
+  shell: () => typeof window === 'undefined' ? undefined : (window.opentodoShell ?? desktopShell()),
   timeZone: {
     current() {
       try {
