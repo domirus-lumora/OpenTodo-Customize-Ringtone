@@ -83,18 +83,12 @@ func run() error {
 	if err != nil { return fmt.Errorf("open desktop reminder sounds: %w", err) }
 	notifier := notifications.New()
 	desktopService := NewDesktopService(queue, soundStore, notifier)
-	queueDone := make(chan struct{})
-	go func() {
-		defer close(queueDone)
-		queue.Run(ctx, desktopService, slog.Default())
-	}()
-
 	app = application.New(application.Options{
 		Name:        "OpenTodo",
 		Description: "OpenTodo desktop application",
 		Services: []application.Service{
-			application.NewService(desktopService),
 			application.NewService(notifier),
+			application.NewService(desktopService),
 		},
 		Assets: application.AssetOptions{
 			// Existing handler serves the embedded web app and API on one
@@ -112,6 +106,12 @@ func run() error {
 		MinHeight: 520,
 	})
 	window.Center()
+
+	// Start the local scheduler only after Wails has started its native
+	// notification service and the WebView runtime is ready.
+	window.OnWindowEvent(events.Common.WindowRuntimeReady, func(_ *application.WindowEvent) {
+		go queue.Run(ctx, desktopService, slog.Default())
+	})
 
 	// Closing the window hides it; it does not stop the server or jobs.
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
@@ -141,7 +141,6 @@ func run() error {
 	window.Show()
 	runErr := app.Run()
 	cancel()
-	<-queueDone
 	desktopService.Stop()
 	if runErr != nil {
 		return fmt.Errorf("run OpenTodo desktop shell: %w", runErr)
