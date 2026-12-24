@@ -23,6 +23,9 @@ jobs:
         with:
           go-version: "1.27.5"
           cache-dependency-path: desktop/go.sum
+      - name: Resolve desktop module dependencies
+        working-directory: desktop
+        run: go mod tidy
       - name: Test desktop packages
         working-directory: desktop
         run: go test ./...
