@@ -157,7 +157,7 @@ func (s *Store) Preference() (Preference, error) {
 	var p Preference
 	if err := json.Unmarshal(data, &p); err != nil { return Preference{}, fmt.Errorf("read sound preference: %w", err) }
 	if p.Mode == Custom {
-		if len(p.SoundID) != 64 { return Preference{Mode:SystemDefault}, nil }
+		if len(p.SoundID) != 64 || strings.Trim(p.SoundID, "0123456789abcdef") != "" { return Preference{Mode:SystemDefault}, nil }
 		if _, err := os.Stat(filepath.Join(s.dir, p.SoundID+".wav")); err != nil { return Preference{Mode:SystemDefault}, nil }
 	} else if p.Mode != SystemDefault && p.Mode != Muted {
 		return Preference{Mode:SystemDefault}, nil
