@@ -57,6 +57,45 @@ func TestOpenRejectsDuplicatePersistedReminderIDs(t *testing.T) {
 	}
 }
 
+func TestOpenRejectsNegativePersistedFireTime(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "queue.json")
+	disk := struct {
+		Version int `json:"version"`
+		Entries []Reminder `json:"entries"`
+		Claimed map[string]int64 `json:"claimed"`
+	}{Version: 1, Entries: []Reminder{
+		{ID: "negative-time", TaskID: "task", FireAt: -1},
+	}}
+	raw, err := json.Marshal(disk)
+	if err != nil { t.Fatal(err) }
+	if err := os.WriteFile(path, raw, 0o600); err != nil { t.Fatal(err) }
+	if _, err := Open(path); err == nil {
+		t.Fatal("expected negative persisted fire time to be rejected")
+	}
+}
+
+func TestSameReminderCanFireAtUpdatedTime(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "queue.json")
+	q, err := Open(path)
+	if err != nil { t.Fatal(err) }
+	now := time.Now()
+	q.now = func() time.Time { return now }
+	firstAt := now.Add(-time.Minute).UnixMilli()
+	first, _ := json.Marshal([]Reminder{{ID: "repeat", TaskID: "task", FireAt: firstAt}})
+	if err := q.Replace(first); err != nil { t.Fatal(err) }
+	if due, err := q.ClaimDue(now); err != nil || len(due) != 1 {
+		t.Fatalf("first firing was not claimed: %#v, %v", due, err)
+	}
+
+	// A repeating reminder retains its identity but advances to a new firing time.
+	secondAt := now.Add(time.Minute).UnixMilli()
+	second, _ := json.Marshal([]Reminder{{ID: "repeat", TaskID: "task", FireAt: secondAt}})
+	if err := q.Replace(second); err != nil { t.Fatal(err) }
+	if due, err := q.ClaimDue(now.Add(2*time.Minute)); err != nil || len(due) != 1 || due[0].FireAt != secondAt {
+		t.Fatalf("updated firing was incorrectly suppressed: %#v, %v", due, err)
+	}
+}
+
 func TestOpenRejectsOversizedPersistedQueue(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "queue.json")
 	if err := os.WriteFile(path, make([]byte, maxQueueFileBytes+1), 0o600); err != nil {
