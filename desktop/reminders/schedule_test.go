@@ -69,3 +69,22 @@ func TestScheduleBoundedAt500(t *testing.T) {
 	if err := q.Replace(raw); err != nil { t.Fatal(err) }
 	if got := len(q.Snapshot()); got != MaxReminders { t.Fatalf("got %d, want %d", got, MaxReminders) }
 }
+
+func TestAlreadyClaimedReminderIsRemovedWhenRepublished(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "queue.json")
+	q, err := Open(path)
+	if err != nil { t.Fatal(err) }
+	now := time.Now()
+	q.now = func() time.Time { return now }
+	raw, _ := json.Marshal([]Reminder{{ID:"same", TaskID:"task", FireAt:now.Add(-time.Second).UnixMilli()}})
+	if err := q.Replace(raw); err != nil { t.Fatal(err) }
+	if _, err := q.ClaimDue(now); err != nil { t.Fatal(err) }
+	// A delayed web publication may hand the same firing over again.
+	if err := q.Replace(raw); err != nil { t.Fatal(err) }
+	if due, err := q.ClaimDue(now.Add(time.Second)); err != nil || len(due) != 0 {
+		t.Fatalf("already claimed firing was replayed: %#v, %v", due, err)
+	}
+	if got := q.Snapshot(); len(got) != 0 {
+		t.Fatalf("stale claimed reminder remained armed: %#v", got)
+	}
+}
