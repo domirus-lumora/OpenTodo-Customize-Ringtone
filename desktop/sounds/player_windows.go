@@ -1,0 +1,34 @@
+//go:build windows
+
+package sounds
+
+import (
+	"fmt"
+
+	"golang.org/x/sys/windows"
+)
+
+const (
+	sndAsync = 0x0001
+	sndNodefault = 0x0002
+	sndFilename = 0x00020000
+)
+
+var playSoundW = windows.NewLazySystemDLL("winmm.dll").NewProc("PlaySoundW")
+
+// Player uses the Windows multimedia API for bounded PCM WAV files. Playback
+// is asynchronous so a reminder never blocks the scheduler goroutine.
+type Player struct{}
+
+func (Player) Play(path string) error {
+	if err := playSoundW.Find(); err != nil { return fmt.Errorf("load Windows audio API: %w", err) }
+	p, err := windows.UTF16PtrFromString(path)
+	if err != nil { return err }
+	r, _, callErr := playSoundW.Call(uintptr(unsafe.Pointer(p)), 0, sndFilename|sndAsync|sndNodefault)
+	if r == 0 { return fmt.Errorf("Windows could not play reminder WAV: %w", callErr) }
+	return nil
+}
+
+func (Player) Stop() {
+	_, _, _ = playSoundW.Call(0, 0, 0)
+}
