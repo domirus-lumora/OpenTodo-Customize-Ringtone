@@ -39,6 +39,16 @@ func TestReplaceInvalidJSONDoesNotErasePreviousSchedule(t *testing.T) {
 	if got := q.Snapshot(); len(got) != 1 || got[0].ID != "keep" { t.Fatalf("previous schedule lost: %#v", got) }
 }
 
+func TestOpenRejectsOversizedPersistedQueue(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "queue.json")
+	if err := os.WriteFile(path, make([]byte, maxQueueFileBytes+1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(path); err == nil {
+		t.Fatal("expected oversized persisted queue to be rejected")
+	}
+}
+
 func TestClaimDuePersistsAcrossRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "queue.json")
 	q, err := Open(path)
