@@ -18,6 +18,13 @@ type Sink interface {
 func (q *Queue) Run(ctx context.Context, sink Sink, log *slog.Logger) {
 	if sink == nil { return }
 	if log == nil { log = slog.Default() }
+	// Wait for the first complete schedule from the web app. This prevents
+	// stale persisted reminders from firing before startup reconciliation.
+	select {
+	case <-ctx.Done():
+		return
+	case <-q.ready:
+	}
 	ticker := time.NewTicker(500 * time.Millisecond)
 	defer ticker.Stop()
 	deliver := func() {
