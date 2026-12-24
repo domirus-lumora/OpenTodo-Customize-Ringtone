@@ -16,7 +16,6 @@ import (
 	"github.com/OpenTodoApp/opentodo/internal/tenant"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
-	"github.com/wailsapp/wails/v3/pkg/icons"
 )
 
 const appVersion = "0.1.0"
@@ -28,8 +27,6 @@ func main() {
 }
 
 func run() error {
-	// A desktop install must not write its database into the process working
-	// directory, which may be read-only or vary between shortcuts.
 	if os.Getenv("OPENTODO_DATA_DIR") == "" {
 		base, err := os.UserConfigDir()
 		if err != nil {
@@ -58,8 +55,6 @@ func run() error {
 	defer cancel()
 
 	var app *application.App
-	// A restore closes the current tenant. Exit so the user can reopen the
-	// desktop app against the restored database.
 	t, err := tenant.Open(ctx, cfg, tenant.Options{
 		Version: appVersion,
 		Restart: func() bool {
@@ -81,8 +76,8 @@ func run() error {
 		Name:        "OpenTodo",
 		Description: "OpenTodo desktop application",
 		Assets: application.AssetOptions{
-			// The existing handler serves the web app and API on one WebView
-			// origin. There is no second frontend copy.
+			// Existing handler serves the embedded web app and API on one
+			// origin. No second frontend copy or localhost port is required.
 			Handler: t.Handler,
 		},
 	})
@@ -104,8 +99,7 @@ func run() error {
 	})
 
 	tray := app.SystemTray.New()
-	tray.SetIcon(icons.SystrayLight)
-	tray.SetLabel("OpenTodo")
+	tray.SetTooltip("OpenTodo is running")
 	tray.OnClick(func() {
 		window.Show()
 		window.Focus()
