@@ -55,14 +55,22 @@ server-only `opentodo-windows-amd64.exe` artifact remains separate.
 ## Verification status
 
 Windows GitHub Actions run
-[51582871432](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51582871432)
+[51584769990](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51584769990)
 passed dependency resolution, all desktop Go package tests, the web TypeScript
-check, and the Windows executable build. The queue tests cover forward and
-backward wall-clock adjustments, persisted claims across restart, retry after a
-queue-write failure, malformed and oversized persisted queues, and a repeating
-reminder whose next firing time changes while its identity stays the same.
-These are queue-level tests, not Windows sleep/wake integration tests. Hosted CI
-does not replace testing on a real Windows desktop.
+check, and the Windows executable build on the current feature-branch head.
+The queue tests cover forward and backward wall-clock adjustments, persisted
+claims across restart, retry after a queue-write failure, malformed and
+oversized persisted queues, and the startup gate that waits for the first
+complete schedule before delivery. These are queue-level tests, not Windows
+sleep/wake integration tests. Hosted CI does not replace testing on a real
+Windows desktop.
+
+In the desktop shell, Notifications settings use the native reminder route
+instead of the browser Web Push settings, and the desktop bridge does not expose
+the `push` capability. This prevents the desktop app itself from registering a
+second browser-push subscription. It does not disable or coordinate a separate
+browser installation's push subscription for the same account; if that browser
+also has reminders enabled, both clients can still notify.
 
 Still outstanding before a production release:
 
