@@ -25,9 +25,8 @@ server's go.mod, Docker image, and existing CLI release.
   desktop configuration.
 
 The scheduler uses an at-most-once claim persisted before playback. This avoids
-replaying a reminder after a restart, but a process crash between claiming and
-playing can lose that one sound; this trade-off is covered by tests and should
-be reconsidered if a native notification delivery path is added.
+replaying a reminder after a restart, but a process crash between claiming and showing the toast can lose that one
+delivery. This at-most-once trade-off is deliberate for duplicate suppression.
 
 ## Build and test
 
@@ -48,8 +47,8 @@ artifact remains separate.
 ## Not yet verified / remaining work
 
 The code has been written to the feature branch, but a successful Windows
-build and real-device test have not yet been observed. The first increment
-does not yet provide native Windows toast notifications, schedule withdrawal
-messages, resume/time-change rearming tests, installer packaging, or signed
-release artifacts. Do not treat the desktop binary as production-ready until
-the Windows workflow and manual tests pass.
+build and real-device test have not yet been observed. Schedule withdrawal
+messages, resume/time-change rearming tests, toast activation that navigates to
+the task, installer packaging, and signed release artifacts remain outstanding.
+Do not treat the desktop binary as production-ready until the Windows workflow
+and manual tests pass.
