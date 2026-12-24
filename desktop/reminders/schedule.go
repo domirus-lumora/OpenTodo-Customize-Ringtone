@@ -35,18 +35,20 @@ type Reminder struct {
 }
 
 type Queue struct {
-	mu      sync.Mutex
-	path    string
-	entries []Reminder
-	claimed map[string]int64
-	now     func() time.Time
+	mu        sync.Mutex
+	path      string
+	entries   []Reminder
+	claimed   map[string]int64
+	now       func() time.Time
+	ready     chan struct{}
+	readyOnce sync.Once
 }
 
 func Open(path string) (*Queue, error) {
 	if strings.TrimSpace(path) == "" {
 		return nil, errors.New("reminder queue path is empty")
 	}
-	q := &Queue{path: path, claimed: make(map[string]int64), now: time.Now}
+	q := &Queue{path: path, claimed: make(map[string]int64), now: time.Now, ready: make(chan struct{})}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, fmt.Errorf("create reminder queue directory: %w", err)
 	}
@@ -97,6 +99,10 @@ func (q *Queue) Replace(raw []byte) error {
 		q.entries = old
 		return err
 	}
+	// A restored disk schedule may contain reminders for tasks that were
+	// completed or deleted while the desktop app was closed. Do not deliver
+	// it until the web app has published its current complete schedule.
+	q.readyOnce.Do(func() { close(q.ready) })
 	return nil
 }
 
