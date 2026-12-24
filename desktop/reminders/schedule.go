@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -148,7 +149,10 @@ func (q *Queue) load() error {
 	if info.Size() < 0 || info.Size() > maxQueueFileBytes {
 		return fmt.Errorf("reminder queue file exceeds %d bytes", maxQueueFileBytes)
 	}
-	data, err := os.ReadFile(q.path)
+	file, err := os.Open(q.path)
+	if err != nil { return fmt.Errorf("open reminder queue: %w", err) }
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, maxQueueFileBytes+1))
 	if err != nil { return fmt.Errorf("read reminder queue: %w", err) }
 	if len(data) > maxQueueFileBytes {
 		return fmt.Errorf("reminder queue file exceeds %d bytes", maxQueueFileBytes)
