@@ -2,7 +2,7 @@
 
 ## Status
 
-Implementation in progress. The Windows host, Wails bridge, local queue and PCM WAV storage/playback have been added to the feature branch. They have not yet passed a Windows build or manual device test; the remaining verification and delivery work below is still required.
+Implementation in progress. The Windows host, Wails service bindings, local queue and PCM WAV storage/playback are on the feature branch. Windows GitHub Actions has passed the web TypeScript check, desktop Go tests and Windows amd64 build (run [51582892371](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51582892371)); a documentation-only follow-up is running separately. This is hosted build/test evidence, not a substitute for manual Windows device testing. Installer packaging, real notification activation, sleep/resume and audio playback checks remain outstanding.
 
 ## Architecture
 
@@ -62,8 +62,8 @@ The current Makefile builds the server as a cross-platform Go binary and release
 
 ## Verification
 
-- Unit tests have been added for schedule filtering, bounded count, replacement, persistence and duplicate suppression. Withdrawal, missed-reminder and browser-push reconciliation tests remain outstanding; the tests have not yet been run on Windows.
-- Unit tests have been added for PCM WAV validation, import and preference persistence. Windows playback, ordinary mute and urgent behavior still need Windows integration coverage.
-- Windows integration tests for tray close-versus-quit, restart recovery, file import/preview and notification/audio delivery.
-- Manual tests with the window closed, app restarted, device asleep/resumed, system sound muted and audio device changed.
-- Existing checks: `make bridge-contract`, `go test ./...`, web tests/build, and `make check`.
+- Windows GitHub Actions run [51582892371](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51582892371) passed `npm run typecheck`, `go test ./...`, and the Windows amd64 executable build. It does not run `make bridge-contract`, the complete web test/build suite, or `make check`.
+- Queue unit tests cover filtering, bounded count, complete schedule replacement, restart persistence, duplicate suppression, wall-clock changes, malformed/oversized persisted state, and persistence-failure retry. The publisher supplies the complete schedule; there is no separate withdrawal method in this Windows bridge.
+- WAV tests cover format/container validation, import and preference persistence. They do not exercise the Windows audio device or prove audible playback.
+- The native toast activation callback and task deep-link compile in CI, but have not been verified by clicking a real Windows toast.
+- Still required: manual tray close-versus-quit, restart recovery, file import/preview, toast activation, sound playback, window-hidden delivery, and sleep/resume tests on Windows 10/11.
