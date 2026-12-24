@@ -2,7 +2,7 @@
 
 ## Status
 
-Implementation in progress. The Windows host, Wails service bindings, local queue and PCM WAV storage/playback are on the feature branch. Windows GitHub Actions has passed the web TypeScript check, desktop Go tests and Windows amd64 build (run [51582892371](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51582892371)); a documentation-only follow-up is running separately. This is hosted build/test evidence, not a substitute for manual Windows device testing. Installer packaging, real notification activation, sleep/resume and audio playback checks remain outstanding.
+Implementation in progress. The Windows host, Wails service bindings, local queue and PCM WAV storage/playback are on the feature branch. Windows GitHub Actions has passed the web TypeScript check, desktop Go tests and Windows amd64 build (run [51582892371](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51582892371)); a documentation-only follow-up is running separately. The current feature-branch head also passed the web TypeScript check, desktop Go tests and Windows amd64 build in run [51584769990](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51584769990). This is hosted build/test evidence, not a substitute for manual Windows device testing. Installer packaging, real notification activation, sleep/resume and audio playback checks remain outstanding.
 
 ## Architecture
 
@@ -25,7 +25,7 @@ Use the repository's generated bridge contract as the source of truth. Extend `m
 - The runner checks wall-clock time every 500 ms, so overdue entries are noticed after a time change or resume; this is not a guarantee that Windows will wake the machine for a reminder.
 - Withdrawals and full schedule replacement cancel matching pending reminders.
 - The scheduler must bound the in-memory horizon and count, reject malformed input, and define behavior for missed reminders after a long shutdown.
-- A local delivery identifier makes repeated timer callbacks idempotent. The queue persists a claim before playback (at-most-once): this prevents replay after restart, with a small crash window where a claimed sound could be lost. Browser-push reconciliation is not implemented yet; the shell does not currently claim to suppress push notifications.
+- A local delivery identifier makes repeated timer callbacks idempotent. The queue persists a claim before playback (at-most-once): this prevents replay after restart, with a small crash window where a claimed sound could be lost. The desktop bridge exposes `reminders` but not `push`; `NotificationsSettings` therefore selects the native `ShellNotifications` screen instead of the browser Web Push controls while running in this shell. The desktop app does not create its own browser-push subscription. It also does not coordinate with a separate browser installation already subscribed to the same account, so that other client may still deliver its own notifications.
 
 The current web publisher sends a rolling, bounded schedule, not an infinite recurrence definition. The shell therefore needs refreshes while OpenTodo is running; it must not claim to know future reminders that have never been published.
 
@@ -63,7 +63,7 @@ The current Makefile builds the server as a cross-platform Go binary and release
 
 ## Verification
 
-- Windows GitHub Actions run [51582892371](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51582892371) passed `npm run typecheck`, `go test ./...`, and the Windows amd64 executable build. It does not run `make bridge-contract`, the complete web test/build suite, or `make check`.
+- Windows GitHub Actions run [51584769990](https://github.com/domirus-lumora/OpenTodo-Customize-Ringtone/actions/runs/51584769990) passed `npm run typecheck`, `go test ./...`, and the Windows amd64 executable build. It does not run `make bridge-contract`, the complete web test/build suite, or `make check`.
 - Queue unit tests cover filtering, bounded count, complete schedule replacement, restart persistence, duplicate suppression, wall-clock changes, malformed/oversized persisted state, persistence-failure retry, and the startup gate that prevents restored reminders from firing before the current schedule arrives. The publisher supplies the complete schedule; there is no separate withdrawal method in this Windows bridge.
 - WAV tests cover format/container validation, import and preference persistence. They do not exercise the Windows audio device or prove audible playback.
 - The native toast activation callback and task deep-link compile in CI, but have not been verified by clicking a real Windows toast.
