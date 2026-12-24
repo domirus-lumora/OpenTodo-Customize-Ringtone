@@ -10,6 +10,7 @@ import { reminderSoundOn, setReminderSound } from '../lib/reminderSoundPref'
 import { setReminderCardsShown, useReminderCardsShown } from '../lib/reminderCardsPref'
 import { act } from './actionError'
 import { composing } from '../lib/composeKey'
+import { desktopCall, platform } from '../lib/platform'
 
 type Kind = 'timed' | 'dated'
 
@@ -89,6 +90,7 @@ export function ReminderSoundView({ on, onChange }: { on: boolean; onChange: (on
     <SettingsSection {...cardCopy('reminder-sound')}>
       <SettingRow {...row} id="reminder-sound" htmlFor="reminder-sound-switch"
         control={<Switch id="reminder-sound-switch" checked={on} onChange={onChange} label={row.label} hideLabel />} />
+      <DesktopReminderSoundControls />
     </SettingsSection>
   )
 }
@@ -105,6 +107,65 @@ export function ReminderCardsView({ on, onChange }: { on: boolean; onChange: (on
       <SettingRow {...row} id="reminder-cards" htmlFor="reminder-cards-switch"
         control={<Switch id="reminder-cards-switch" checked={on} onChange={onChange} label={row.label} hideLabel />} />
     </SettingsSection>
+  )
+}
+
+
+/** Device-local sound selection, available only in the Windows desktop shell. */
+function DesktopReminderSoundControls() {
+  const desktop = platform.shell()?.platform === 'desktop'
+  const [mode, setMode] = useState<'system' | 'custom'>('system')
+  const [soundID, setSoundID] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    if (!desktop) return
+    let active = true
+    desktopCall<{ mode: string; soundId?: string }>('GetReminderSound').then((pref) => {
+      if (!active) return
+      setMode(pref.mode === 'custom' && pref.soundId ? 'custom' : 'system')
+      setSoundID(pref.soundId ?? '')
+    }).catch(() => { if (active) setError(t('Could not load desktop sound settings.')) })
+    return () => { active = false }
+  }, [desktop])
+  if (!desktop) return null
+  const chooseMode = async (next: 'system' | 'custom') => {
+    if (next === 'custom' && !soundID) return
+    setBusy(true); setError(null)
+    try {
+      await desktopCall('SetReminderSound', next, next === 'custom' ? soundID : '')
+      setMode(next)
+    } catch (e) { setError(e instanceof Error ? e.message : t('Could not save sound settings.')) }
+    finally { setBusy(false) }
+  }
+  const importSound = async () => {
+    setBusy(true); setError(null)
+    try {
+      const id = await desktopCall<string>('ImportReminderSound')
+      if (id) { setSoundID(id); setMode('custom') }
+    } catch (e) { setError(e instanceof Error ? e.message : t('Could not import sound.')) }
+    finally { setBusy(false) }
+  }
+  const preview = async () => {
+    setBusy(true); setError(null)
+    try { await desktopCall('TestReminderSound') }
+    catch (e) { setError(e instanceof Error ? e.message : t('Could not play reminder sound.')) }
+    finally { setBusy(false) }
+  }
+  return (
+    <div className="mt-3 border-t border-subtle pt-3" data-testid="desktop-reminder-sound">
+      <div className="mb-2 text-sm font-medium">{t('Desktop sound')}</div>
+      <Select aria-label={t('Desktop reminder sound')} value={mode} disabled={busy} onChange={(e) => void chooseMode(e.target.value as 'system' | 'custom')}>
+        <option value="system">{t('System default')}</option>
+        <option value="custom" disabled={!soundID}>{t('Custom WAV')}</option>
+      </Select>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => void importSound()}>{t('Import WAV…')}</Button>
+        <Button type="button" size="sm" variant="ghost" disabled={busy || (mode === 'custom' && !soundID)} onClick={() => void preview()}>{t('Preview')}</Button>
+      </div>
+      <p className="mt-2 text-xs text-muted">{t('Custom sounds apply to ordinary reminders. Urgent reminders always use the system alarm sound.')}</p>
+      {error && <ErrorText className="mt-2">{error}</ErrorText>}
+    </div>
   )
 }
 
