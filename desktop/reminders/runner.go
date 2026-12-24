@@ -25,9 +25,11 @@ func (q *Queue) Run(ctx context.Context, sink Sink, log *slog.Logger) {
 		return
 	case <-q.ready:
 	}
+	if ctx.Err() != nil { return }
 	ticker := time.NewTicker(500 * time.Millisecond)
 	defer ticker.Stop()
 	deliver := func() {
+		if ctx.Err() != nil { return }
 		due, err := q.ClaimDue(time.Now())
 		if err != nil {
 			log.Error("desktop reminders: could not claim due reminders", "error", err)
