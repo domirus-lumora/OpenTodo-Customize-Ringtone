@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"net/url"
 
 	"github.com/OpenTodoApp/opentodo/internal/config"
 	"github.com/OpenTodoApp/opentodo/internal/tenant"
@@ -106,6 +107,26 @@ func run() error {
 		MinHeight: 520,
 	})
 	window.Center()
+
+	// A toast's default activation opens the task it represents. OpenTodo's
+	// existing deep-link contract is /?task=<id>; keep the native notification
+	// metadata to an opaque task ID rather than putting task content in the URL.
+	notifier.OnNotificationResponse(func(result notifications.NotificationResult) {
+		if result.Error != nil {
+			slog.Warn("desktop notification activation failed", "error", result.Error)
+			return
+		}
+		if result.Response.ActionIdentifier != notifications.DefaultActionIdentifier {
+			return
+		}
+		taskID, _ := result.Response.UserInfo["taskId"].(string)
+		if taskID == "" {
+			return
+		}
+		window.SetURL("http://wails.localhost/?task=" + url.QueryEscape(taskID))
+		window.Show()
+		window.Focus()
+	})
 
 	// Start the local scheduler only after Wails has started its native
 	// notification service and the WebView runtime is ready.
