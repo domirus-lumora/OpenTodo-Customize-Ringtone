@@ -81,7 +81,11 @@ func run() error {
 	soundStore, err := sounds.Open(cfg.DataDir)
 	if err != nil { return fmt.Errorf("open desktop reminder sounds: %w", err) }
 	desktopService := NewDesktopService(queue, soundStore)
-	go queue.Run(ctx, desktopService, slog.Default())
+	queueDone := make(chan struct{})
+	go func() {
+		defer close(queueDone)
+		queue.Run(ctx, desktopService, slog.Default())
+	}()
 
 	app = application.New(application.Options{
 		Name:        "OpenTodo",
@@ -130,8 +134,12 @@ func run() error {
 	tray.SetMenu(menu)
 
 	window.Show()
-	if err := app.Run(); err != nil {
-		return fmt.Errorf("run OpenTodo desktop shell: %w", err)
+	runErr := app.Run()
+	cancel()
+	<-queueDone
+	desktopService.Stop()
+	if runErr != nil {
+		return fmt.Errorf("run OpenTodo desktop shell: %w", runErr)
 	}
 	return nil
 }
