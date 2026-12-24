@@ -118,12 +118,16 @@ func (q *Queue) ClaimDue(now time.Time) ([]Reminder, error) {
 	ms := now.UnixMilli()
 	q.pruneClaimsLocked(ms)
 	var due, pending []Reminder
+	previousClaims := make(map[string]int64)
 	changed := false
 	for _, r := range q.entries {
 		if r.FireAt <= ms {
 			changed = true
 			if q.claimed[r.ID] != r.FireAt {
 				due = append(due, r)
+				if previous, ok := q.claimed[r.ID]; ok {
+					previousClaims[r.ID] = previous
+				}
 				q.claimed[r.ID] = r.FireAt
 			}
 		} else {
@@ -135,7 +139,13 @@ func (q *Queue) ClaimDue(now time.Time) ([]Reminder, error) {
 	q.entries = pending
 	if err := q.persistLocked(); err != nil {
 		q.entries = oldEntries
-		for _, r := range due { delete(q.claimed, r.ID) }
+		for _, r := range due {
+			if previous, ok := previousClaims[r.ID]; ok {
+				q.claimed[r.ID] = previous
+			} else {
+				delete(q.claimed, r.ID)
+			}
+		}
 		return nil, err
 	}
 	return due, nil
