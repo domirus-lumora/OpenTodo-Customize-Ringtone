@@ -82,6 +82,8 @@ func (s *DesktopService) Deliver(r reminders.Reminder) {
 	var err error
 	if r.Urgent {
 		err = s.player.PlayDefault()
+	} else if r.Silent {
+		return
 	} else {
 		err = s.playOrdinary()
 	}
